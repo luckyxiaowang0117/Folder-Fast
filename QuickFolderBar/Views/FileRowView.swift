@@ -4,13 +4,16 @@ import FolderCore
 struct FileRowView: View {
     let item: FileItem
     let browser: BrowserViewModel
+    let selected: Bool
+    let preview: () -> Void
     let requestTrash: () -> Void
+    let requestSingleTrash: () -> Void
     @ViewState private var icon: NSImage?
     @ViewState private var hovering = false
 
     var body: some View {
         HStack(spacing: 3) {
-            Button { browser.open(item) } label: {
+            Button { browser.selectFile(item.url) } label: {
                 HStack(spacing: 9) {
                     Group {
                         if let icon {
@@ -38,8 +41,8 @@ struct FileRowView: View {
                     IconButton(symbol: "magnifyingglass", title: "在访达中显示", action: { browser.reveal(item) })
                     IconButton(symbol: "doc.on.doc", title: "复制文件", action: { browser.copy(item, pathOnly: false) })
                     IconButton(symbol: "link", title: "复制完整路径", action: { browser.copy(item, pathOnly: true) })
-                    IconButton(symbol: "trash", title: "移到废纸篓", action: requestTrash, destructive: true)
-                }
+                    IconButton(symbol: "trash", title: "移到废纸篓", action: requestSingleTrash, destructive: true)
+                }.fileRegion()
             } else {
                 if let date = item.modifiedDate {
                     Text(dateLabel(date))
@@ -57,11 +60,11 @@ struct FileRowView: View {
         }
         .padding(.leading, 8)
         .padding(.trailing, 6)
-        .background(browser.locatedURL == item.url ? Color.accentColor.opacity(0.16) : Color.primary.opacity(hovering ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 12))
+        .background(selected ? Color.accentColor.opacity(0.16) : Color.primary.opacity(hovering ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 12))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onDrag { FileTransfer.provider(for: item.url) }
-        .contextMenu { FileActions(item: item, browser: browser, requestTrash: requestTrash) }
+        .fileRegion(item.url)
+        .contextMenu { FileActions(item: item, browser: browser, requestTrash: requestTrash, preview: preview) }
         .task(id: item.modifiedDate) {
             let image = await item.icon
             if !Task.isCancelled { icon = image }

@@ -29,6 +29,7 @@ struct SearchResultRow: View {
     let browser: BrowserViewModel
     let selected: Bool
     let requestTrash: () -> Void
+    let requestSingleTrash: () -> Void
     let preview: () -> Void
     @ViewState private var icon: NSImage?
     @ViewState private var hovering = false
@@ -36,7 +37,7 @@ struct SearchResultRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button { browser.open(item) } label: {
+            Button { browser.selectFile(item.url) } label: {
                 HStack(spacing: 10) {
                     Group {
                         if let icon { Image(nsImage: icon).resizable() }
@@ -69,8 +70,8 @@ struct SearchResultRow: View {
                         IconButton(symbol: "folder", title: "进入所在文件夹", action: { browser.locate(item) })
                         IconButton(symbol: "magnifyingglass", title: "在访达中显示", action: { browser.reveal(item) })
                         IconButton(symbol: "doc.on.doc", title: "复制文件", action: { browser.copy(item, pathOnly: false) })
-                        IconButton(symbol: "trash", title: "移到废纸篓", action: requestTrash, destructive: true)
-                    }
+                        IconButton(symbol: "trash", title: "移到废纸篓", action: requestSingleTrash, destructive: true)
+                    }.fileRegion()
                 } else if let date = item.modifiedDate {
                     Text(date.formatted(.dateTime.year(.twoDigits).month(.twoDigits).day().hour().minute()))
                         .font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
@@ -85,7 +86,7 @@ struct SearchResultRow: View {
                     in: RoundedRectangle(cornerRadius: 11))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onDrag { FileTransfer.provider(for: item.url) }
+        .fileRegion(item.url)
         .contextMenu { FileActions(item: item, browser: browser, requestTrash: requestTrash, preview: preview) }
         .task(id: item.modifiedDate) {
             let loaded = await item.icon

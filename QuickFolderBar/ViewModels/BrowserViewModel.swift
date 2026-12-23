@@ -31,6 +31,7 @@ package final class BrowserViewModel: ObservableObject {
 
     package init(store: FolderStore) {
         self.store = store
+        search.visibilityChanged = { [weak self] in self?.clearSelection() }
     }
 
     package func chooseFolder() {
@@ -78,6 +79,7 @@ package final class BrowserViewModel: ObservableObject {
     }
 
     package func close() {
+        clearSelection()
         readTask?.cancel()
         readTask = nil
         sortTask?.cancel()
@@ -179,11 +181,16 @@ package final class BrowserViewModel: ObservableObject {
             guard !Task.isCancelled else { return }
             sortedItems = result
             directoryItems = result
+            if let locatedURL, result.contains(where: { $0.url == locatedURL }) {
+                selectFile(locatedURL)
+                self.locatedURL = locatedURL
+            }
             loading = false
         }
     }
 
     package func reload(navigating: Bool = false) {
+        clearSelection()
         readTask?.cancel()
         readTask = nil
         sortTask?.cancel()
@@ -238,6 +245,7 @@ package final class BrowserViewModel: ObservableObject {
     }
 
     private func startSearch() {
+        clearSelection()
         locatedURL = nil
         guard searching, let directory, let access, readTask == nil else {
             search.reset()
@@ -246,22 +254,103 @@ package final class BrowserViewModel: ObservableObject {
         search.begin(query, scope: store.searchScope, root: directory, lease: access, options: store.preferences)
     }
 
-    package func trash(_ item: FileItem) {
+    @Published package private(set) var selectedURLs: Set<URL> = []
+    @Published package private(set) var keyboardTarget: URL?
+    private var anchor: URL?
+    private var lead: URL?
+    package var draggingFiles = false
+
+    package var visibleFiles: [FileItem] {
+        searching ? search.visible.map(\.item) : directoryItems
+    }
+
+    package var selectedFiles: [FileItem] {
+        selectedURLs.isEmpty ? [] : visibleFiles.filter { selectedURLs.contains($0.url) }
+    }
+
+    package func batch(for item: FileItem) -> [FileItem] {
+        selectedURLs.count > 1 && selectedURLs.contains(item.url) ? selectedFiles : [item]
+    }
+
+    package func setSelection(_ urls: Set<URL>, focus: URL? = nil) {
+        if locatedURL != nil { locatedURL = nil }
+        if keyboardTarget != nil { keyboardTarget = nil }
+        if selectedURLs != urls { selectedURLs = urls }
+        lead = focus ?? urls.first
+        anchor = lead
+        if searching { search.focus(lead) }
+    }
+
+    package func clearSelection() { setSelection([]) }
+
+    package func selectFile(_ url: URL, command: Bool = false, shift: Bool = false) {
+        if shift, let origin = anchor {
+            let files = visibleFiles
+            if let a = files.firstIndex(where: { $0.url == origin }),
+               let b = files.firstIndex(where: { $0.url == url }) {
+                let range = Set(files[min(a,b)...max(a,b)].map(\.url))
+                setSelection(command ? selectedURLs.union(range) : range, focus: url)
+                anchor = origin
+                return
+            }
+        }
+        if command {
+            let next = selectedURLs.symmetricDifference([url])
+            setSelection(next, focus: next.contains(url) ? url : nil)
+        } else {
+            setSelection([url])
+        }
+    }
+
+    package func moveSelection(_ delta: Int, extending: Bool) {
+        let files = visibleFiles
+        guard !files.isEmpty else { return }
+        let index = files.firstIndex { $0.url == lead }
+        let target = index.map { min(files.count - 1, max(0, $0 + delta)) } ?? (delta > 0 ? 0 : files.count - 1)
+        selectFile(files[target].url, shift: extending)
+        keyboardTarget = files[target].url
+    }
+
+    package func openFiles(_ files: [FileItem]) {
+        guard canUseDirectory else { return }
+        if files.count == 1 { open(files[0]); return }
+        let failed = files.filter { !NSWorkspace.shared.open($0.url) }
+        if !failed.isEmpty { message = "\(failed.count) 项无法打开。" }
+    }
+
+    package func copyFiles(_ files: [FileItem], paths: Bool = false) {
+        guard !files.isEmpty else { return }
+        let board = NSPasteboard.general
+        board.clearContents()
+        let ok = paths ? board.setString(files.map(\.url.path).joined(separator: "\n"), forType: .string)
+                       : board.writeObjects(files.map { $0.url as NSURL })
+        if !ok { message = "未能写入剪贴板。" }
+    }
+
+    package func trash(_ files: [FileItem]) {
         guard let lease = access, let target = directory else { return }
+        // A recursive search may include both a folder and its descendants.
+        let folders = Set(files.filter(\.isDirectory).map(\.url.path))
         Task {
             defer { withExtendedLifetime(lease) {} }
-            do {
-                try await FileService.trash(item.url)
-                if directory == target { reload() }
-            } catch {
-                message = "无法将“\(item.name)”移到废纸篓。\(error.localizedDescription)"
+            var failures: [String] = []
+            for file in files {
+                var parent = file.url.deletingLastPathComponent()
+                while parent.path != "/" && !folders.contains(parent.path) && parent.path != target.path {
+                    parent.deleteLastPathComponent()
+                }
+                if folders.contains(parent.path) { continue }
+                do { _ = try await FileService.trash(file.url) }
+                catch { failures.append("“\(file.name)”\(error.localizedDescription)") }
             }
+            if directory == target { reload() }
+            if let first = failures.first { message = "\(failures.count) 项无法移到废纸篓。\(first)" }
         }
     }
 
     @discardableResult
     package func receive(_ providers: [NSItemProvider]) -> Bool {
-        guard let lease = access, let target = directory, !providers.isEmpty else { return false }
+        guard !draggingFiles, let lease = access, let target = directory, !providers.isEmpty else { return false }
         importing += providers.count
         // Request each URL immediately while the drag session is still valid.
         let requests = providers.map { provider in Task { try await FileTransfer.url(from: provider) } }

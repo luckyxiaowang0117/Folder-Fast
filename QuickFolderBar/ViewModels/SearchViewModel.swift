@@ -109,14 +109,19 @@ package final class SearchViewModel: ObservableObject {
         if options.sort == .lastOpened { results = ordered.flatMap(\.results) }
     }
 
+    var visibilityChanged: (() -> Void)?
+    func focus(_ id: URL?) { selection = id }
+
     package func choose(_ category: FileCategory?) {
         filter = category
+        visibilityChanged?()
         selection = nil
         if let category { collapsed.remove(category) }
     }
 
     package func toggle(_ category: FileCategory) {
         if !collapsed.insert(category).inserted { collapsed.remove(category) }
+        visibilityChanged?()
         if selectedItem == nil { selection = nil }
     }
 

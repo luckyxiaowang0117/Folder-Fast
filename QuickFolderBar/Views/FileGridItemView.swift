@@ -14,7 +14,7 @@ struct FileGridItemView: View {
     @Environment(\.displayScale) private var scale
 
     var body: some View {
-        Button { browser.open(item) } label: {
+        Button { browser.selectFile(item.url) } label: {
             VStack(spacing: 4) {
                 Group {
                     if let thumbnail {
@@ -43,7 +43,7 @@ struct FileGridItemView: View {
         .help(hit.map { item.url.path + ($0.snippet.map { "\n" + $0 } ?? ($0.fromIndex ? "\nSpotlight 正文匹配" : "")) } ?? item.name)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .onDrag { FileTransfer.provider(for: item.url) }
+        .fileRegion(item.url)
         .contextMenu { FileActions(item: item, browser: browser, requestTrash: requestTrash, preview: preview) }
         .task(id: item.modifiedDate) {
             thumbnail = nil
@@ -58,22 +58,28 @@ struct FileGridItemView: View {
 
 struct FileActions: View {
     let item: FileItem
-    let browser: BrowserViewModel
+    @ObservedObject var browser: BrowserViewModel
     let requestTrash: () -> Void
     var preview: (() -> Void)? = nil
+
     var body: some View {
-        Button("打开") { browser.open(item) }
+        let files = browser.batch(for: item)
+        let urls = files.map(\.url)
+        let many = files.count > 1
+        Button(many ? "打开 \(files.count) 项" : "打开") { browser.openFiles(files) }
         if let preview {
-            Button("快速预览", action: preview)
+            Button(many ? "快速预览 \(files.count) 项" : "快速预览", action: preview)
+        }
+        if !many && browser.searching {
             Button("进入所在文件夹") { browser.locate(item) }
         }
-        Button("在访达中显示") { browser.reveal(item) }
+        Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting(urls) }
         Divider()
-        Button("复制文件") { browser.copy(item, pathOnly: false) }
-        EnhancedMenu(directory: item.url.deletingLastPathComponent(), selection: [item.url], fallback: {
-            browser.copy(item, pathOnly: true)
+        Button("复制文件") { browser.copyFiles(files) }
+        EnhancedMenu(directory: item.url.deletingLastPathComponent(), selection: urls, fallback: {
+            browser.copyFiles(files, paths: true)
         })
         Divider()
-        Button("移到废纸篓…", role: .destructive, action: requestTrash)
+        Button(many ? "将 \(files.count) 项移到废纸篓…" : "移到废纸篓…", role: .destructive, action: requestTrash)
     }
 }

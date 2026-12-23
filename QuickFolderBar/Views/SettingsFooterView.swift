@@ -10,7 +10,12 @@ struct SettingsFooterView: View {
                 ProgressView().controlSize(.small)
                 Text("正在复制 \(browser.importing) 项")
             } else if browser.searching {
+                if !browser.selectedURLs.isEmpty {
+                    Text("已选择 \(browser.selectedURLs.count) 项").fixedSize()
+                }
                 SearchStatus(search: browser.search)
+            } else if !browser.selectedURLs.isEmpty {
+                Text("已选择 \(browser.selectedURLs.count) 项，共 \(browser.items.count) 项")
             } else {
                 Text("\(browser.items.count) 个项目")
 

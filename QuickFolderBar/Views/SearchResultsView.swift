@@ -2,9 +2,10 @@ import SwiftUI
 import FolderCore
 
 struct SearchResultsView: View {
-    let browser: BrowserViewModel
+    @ObservedObject var browser: BrowserViewModel
     @ObservedObject var search: SearchViewModel
     @ObservedObject var store: FolderStore
+    let requestSingleTrash: (FileItem) -> Void
     let requestTrash: (FileItem) -> Void
     let preview: (FileItem) -> Void
 
@@ -37,15 +38,15 @@ struct SearchResultsView: View {
                                         ForEach(group.results) { hit in
                                             FileGridItemView(item: hit.item, browser: browser,
                                                 requestTrash: { requestTrash(hit.item) },
-                                                hit: hit, selected: search.selection == hit.id,
+                                                hit: hit, selected: browser.selectedURLs.contains(hit.id),
                                                 preview: { preview(hit.item) })
                                             .id(hit.id)
                                         }
                                     }.padding(.horizontal, 4).padding(.bottom, 5)
                                 } else {
                                     ForEach(group.results) { hit in
-                                        SearchResultRow(result: hit, browser: browser, selected: search.selection == hit.id,
-                                            requestTrash: { requestTrash(hit.item) }, preview: { preview(hit.item) })
+                                        SearchResultRow(result: hit, browser: browser, selected: browser.selectedURLs.contains(hit.id),
+                                            requestTrash: { requestTrash(hit.item) }, requestSingleTrash: { requestSingleTrash(hit.item) }, preview: { preview(hit.item) })
                                             .id(hit.id)
                                     }
                                 }
@@ -55,7 +56,7 @@ struct SearchResultsView: View {
                     .padding(.horizontal, 12).padding(.vertical, 5)
                 }
                 .id(search.filter)
-                .onChange(of: search.selection) { id in
+                .onChange(of: browser.keyboardTarget) { id in
                     if let id { proxy.scrollTo(id) }
                 }
             }
@@ -71,6 +72,6 @@ struct SearchResultsView: View {
                 Rectangle().fill(.primary.opacity(0.09)).frame(height: 0.5)
                 Text("\(group.results.count) 项").font(.caption).foregroundStyle(.secondary)
             }.frame(height: 31).padding(.horizontal, 9).contentShape(Rectangle())
-        }.buttonStyle(.plain)
+        }.buttonStyle(.plain).fileRegion()
     }
 }

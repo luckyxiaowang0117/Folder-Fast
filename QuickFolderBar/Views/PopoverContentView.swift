@@ -6,7 +6,7 @@ package struct PopoverContentView: View {
     @ObservedObject var browser: BrowserViewModel
     @ObservedObject var store: FolderStore
     @ViewState private var dropTargeted = false
-    @ViewState private var pendingTrash: FileItem?
+    @ViewState private var pendingTrash: [FileItem]?
     @ViewState private var preview: FileItem?
 
     @ViewState private var bookmarks: Bool
@@ -43,6 +43,7 @@ package struct PopoverContentView: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
+                .fileInteraction(browser, enabled: browser.canUseDirectory && !bookmarks && !about && pendingTrash == nil && preview == nil)
                 .contextMenu {
                     if browser.canUseDirectory, let dir = browser.directory {
                         EnhancedMenu(directory: dir, selection: [])
@@ -59,8 +60,8 @@ package struct PopoverContentView: View {
         .blur(radius: bookmarks ? 9 : 0)
         .disabled(bookmarks || about || pendingTrash != nil || preview != nil)
         .background {
-            if browser.searching && !bookmarks && !about && pendingTrash == nil {
-                SearchKeyboard(browser: browser, preview: $preview).frame(width: 0, height: 0)
+            if browser.canUseDirectory && !bookmarks && !about && pendingTrash == nil {
+                SearchKeyboard(browser: browser, preview: $preview, requestTrash: { pendingTrash = $0 }).frame(width: 0, height: 0)
             }
         }
         .overlay(alignment: .topLeading) {
@@ -106,7 +107,8 @@ package struct PopoverContentView: View {
             }
         } else if browser.searching {
             SearchResultsView(browser: browser, search: browser.search, store: store,
-                              requestTrash: { pendingTrash = $0 }, preview: { preview = $0 })
+                              requestSingleTrash: { pendingTrash = [$0] },
+                              requestTrash: { pendingTrash = browser.batch(for: $0) }, preview: { preview = $0 })
         } else if browser.loading && browser.items.isEmpty {
             ProgressView("正在读取文件夹…").controlSize(.small)
         } else if browser.items.isEmpty {
@@ -115,17 +117,20 @@ package struct PopoverContentView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     if store.preferences.display == .icons {
-                        FileGridView(browser: browser) { pendingTrash = $0 }
+                        FileGridView(browser: browser, preview: { preview = $0 }) { pendingTrash = browser.batch(for: $0) }
                     } else {
                         LazyVStack(spacing: 0) {
                             ForEach(browser.items) { item in
-                                FileRowView(item: item, browser: browser) { pendingTrash = item }
+                                FileRowView(item: item, browser: browser, selected: browser.selectedURLs.contains(item.url),
+                                            preview: { preview = item }, requestTrash: { pendingTrash = browser.batch(for: item) },
+                                            requestSingleTrash: { pendingTrash = [item] })
                             }
                         }
                         .padding(.horizontal, 12).padding(.vertical, 6)
                     }
                 }
                 .id(browser.directory)
+                .onChange(of: browser.keyboardTarget) { if let url = $0 { proxy.scrollTo(url) } }
                 .onAppear {
                     if let url = browser.locatedURL { proxy.scrollTo(url, anchor: .center) }
                 }
@@ -189,17 +194,17 @@ package struct PopoverContentView: View {
         }
     }
 
-    private func confirmation(_ item: FileItem) -> some View {
+    private func confirmation(_ files: [FileItem]) -> some View {
         ZStack {
             Color.black.opacity(0.15).onTapGesture { pendingTrash = nil }
             VStack(spacing: 16) {
-                Text("将“\(item.name)”移到废纸篓？")
+                Text(files.count == 1 ? "将“\(files[0].name)”移到废纸篓？" : "将选中的 \(files.count) 项移到废纸篓？")
                     .font(.headline).multilineTextAlignment(.center).lineLimit(3).truncationMode(.middle)
                 HStack {
                     Button("取消") { pendingTrash = nil }.keyboardShortcut(.cancelAction)
                     Button("移到废纸篓", role: .destructive) {
                         pendingTrash = nil
-                        browser.trash(item)
+                        browser.trash(files)
                     }
                 }
             }
