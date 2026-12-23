@@ -1,5 +1,11 @@
 # QuickFolderBar 更新日志
 
+## [1.3.1](https://github.com/luckyxiaowang0117/Folder-Fast/releases/tag/v1.3.1)
+
+- 修复访达右键菜单可见但点击无反应的问题。扩展通过独立编号识别菜单命令，保留右键时的选择、模板和目标目录。
+- 增加访达重建菜单项后的单选、多选、多级子菜单和失效指令测试。
+- 修正“常用目录”图标在部分系统中缺失的问题。
+
 ## [1.3.0](https://github.com/luckyxiaowang0117/Folder-Fast/releases/tag/v1.3.0)
 
 ### 访达与面板

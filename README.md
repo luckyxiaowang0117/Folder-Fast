@@ -4,7 +4,7 @@
 
 在 macOS 菜单栏快速打开常用文件夹，搜索当前目录及其子目录，或在访达中直接新建文件、拷贝路径、跨盘移动文件。
 
-**[下载 1.3.0（Apple 芯片）](https://github.com/luckyxiaowang0117/Folder-Fast/releases/download/v1.3.0/QuickFolderBar-1.3.0-arm64.dmg)** · [版本与校验文件](https://github.com/luckyxiaowang0117/Folder-Fast/releases/tag/v1.3.0) · [更新日志](CHANGELOG.md) · [设计说明](Docs/DESIGN.md)
+**[下载 1.3.1（Apple 芯片）](https://github.com/luckyxiaowang0117/Folder-Fast/releases/download/v1.3.1/QuickFolderBar-1.3.1-arm64.dmg)** · [版本与校验文件](https://github.com/luckyxiaowang0117/Folder-Fast/releases/tag/v1.3.1) · [更新日志](CHANGELOG.md) · [设计说明](Docs/DESIGN.md)
 
 支持 macOS 13 及以上版本。发布的 DMG 使用 Apple Development 开发证书签名，未经 Apple 公证。其他 Mac 可能限制打开。也可以使用自己的 Apple Development 证书[从源码构建](#开发与验证)。
 
@@ -13,7 +13,7 @@
 ## 安装
 
 1. 如果旧版仍在运行，请等文件复制结束，从旧版面板右上角的齿轮菜单退出。
-2. 双击 [QuickFolderBar-1.3.0-arm64.dmg](https://github.com/luckyxiaowang0117/Folder-Fast/releases/download/v1.3.0/QuickFolderBar-1.3.0-arm64.dmg)，将 QuickFolderBar 拖到同一窗口中的 Applications（应用程序）文件夹。此安装包适用于 Apple 芯片的 Mac。
+2. 双击 [QuickFolderBar-1.3.1-arm64.dmg](https://github.com/luckyxiaowang0117/Folder-Fast/releases/download/v1.3.1/QuickFolderBar-1.3.1-arm64.dmg)，将 QuickFolderBar 拖到同一窗口中的 Applications（应用程序）文件夹。此安装包适用于 Apple 芯片的 Mac。
 3. 等待复制完成后推出磁盘映像，从「应用程序」打开 QuickFolderBar。
 4. 点击屏幕顶部菜单栏的文件夹齿轮图标。应用没有 Dock 图标。首次使用点「添加文件夹」授权。
 5. 打开齿轮 → 设置 → 右键菜单，点击「管理扩展…」，在 macOS 的访达扩展中允许「QuickFolderBar 访达菜单」。系统未启用时，面板内的增强菜单仍可使用。首次安装后应从「应用程序」运行，避免从 DMG 运行。
@@ -22,7 +22,9 @@
 
 更换签名或移动应用后，如 macOS 要求重新授权，请重新添加受影响的文件夹。升级沿用原应用标识、已保存的书签和各书签的显示与排序偏好。
 
-## 1.3.0 右键菜单与设置
+## 右键菜单与设置
+
+1.3.1 修复了访达右键菜单显示正常、点击却没有反应的问题。使用 1.3.0 的用户可直接替换应用，保留原有书签和菜单偏好。
 
 面板中按 ⌘, 打开独立设置窗口。「通用」可切换浅色、深色和跟随系统，访达菜单使用系统外观。「右键菜单」可分别开关访达和面板菜单、显示图标及不可用项。选中左侧功能后在右侧调整选项。拖动行尾手柄改变顺序。菜单内容根据右键位置、选择数量和卷状态变化。
 

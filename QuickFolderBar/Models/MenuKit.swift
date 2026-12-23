@@ -11,7 +11,7 @@ package enum MenuAction: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .create: "doc.badge.plus"
         case .open: "app.dashed"
-        case .favorite: "folder.badge.heart"
+        case .favorite: "folder"
         case .share: "airplayaudio"
         case .path: "link"
         case .name: "character.cursor.ibeam"
